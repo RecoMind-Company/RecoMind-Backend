@@ -11,13 +11,13 @@
 ![gRPC](https://img.shields.io/badge/gRPC-244C5A?style=flat-square)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 
+![xUnit](https://img.shields.io/badge/Tests-xUnit_%2B_Moq-5C2D91?style=flat-square)
+
 🎓 Graduation Project · Mansoura University · Grade: **Excellent**
 
 </div>
 
 ---
-
-![xUnit](https://img.shields.io/badge/Tests-xUnit_%2B_Moq-5C2D91?style=flat-square)
 
 ## Overview
 
