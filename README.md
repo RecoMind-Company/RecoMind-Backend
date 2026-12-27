@@ -11,13 +11,13 @@
 ![gRPC](https://img.shields.io/badge/gRPC-244C5A?style=flat-square)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 
-![xUnit](https://img.shields.io/badge/Tests-xUnit_%2B_Moq-5C2D91?style=flat-square)
-
 🎓 Graduation Project · Mansoura University · Grade: **Excellent**
 
 </div>
 
 ---
+
+![xUnit](https://img.shields.io/badge/Tests-xUnit_%2B_Moq-5C2D91?style=flat-square)
 
 ## 📖 Overview
 
@@ -25,10 +25,16 @@ Companies collect a lot of data, but turning it into decisions, and decisions in
 
 This repository is the **backend** that powers both client apps:
 
-| Client | Used by |
-|---|---|
-| 🖥️ **Web app** | Employees |
-| 📱 **Mobile app** | Admins and Team Leaders |
+```mermaid
+flowchart TD
+    Emp([👤 Employees]) --> Web[🖥️ Web App]
+    Lead([👥 Admins & Team Leaders]) --> Mobile[📱 Mobile App]
+    Web -->|REST| Backend
+    Mobile -->|REST| Backend
+    subgraph Backend[RecoMind Backend]
+        Services[13 Microservices]
+    end
+```
 
 The system has four roles (**Admin, Manager, Team Leader, Employee**), and every company’s data is isolated from the others.
 
@@ -78,22 +84,39 @@ flowchart LR
     Chatbot & Report -->|HTTP| AI[External AI service]
 ```
 
-<details>
-<summary><b>gRPC dependencies</b></summary>
+### 🔗 gRPC Communication
 
-| Caller | Calls |
-|---|---|
-| Authentication | Company, Invitation, Team |
-| Company | Subscription |
-| Invitation | Authentication |
-| Team | Authentication |
-| Plan | Team, Task |
-| Task | Team, Plan |
-| Comment | Team, Plan, Task |
-| Report | Team |
-| Chatbot | Team |
+Each arrow points from the **caller** to the service it calls.
 
-</details>
+```mermaid
+flowchart LR
+    Auth[Authentication]
+    Company
+    Subscription
+    Invitation
+    Team
+    Plan
+    Task
+    Comment
+    Report
+    Chatbot
+
+    Auth --> Company
+    Auth --> Invitation
+    Auth --> Team
+    Invitation --> Auth
+    Team --> Auth
+    Company --> Subscription
+    Plan --> Team
+    Plan --> Task
+    Task --> Team
+    Task --> Plan
+    Comment --> Team
+    Comment --> Plan
+    Comment --> Task
+    Report --> Team
+    Chatbot --> Team
+```
 
 ## 🗄️ Data
 
