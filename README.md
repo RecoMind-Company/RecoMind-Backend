@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🧠 RecoMind · Backend
+# RecoMind · Backend
 
 **AI-powered decision support platform that analyzes company data, generates improvement plans and turns approved plans into role-based tasks.**
 
@@ -19,7 +19,7 @@
 
 ![xUnit](https://img.shields.io/badge/Tests-xUnit_%2B_Moq-5C2D91?style=flat-square)
 
-## 📖 Overview
+## Overview
 
 Companies collect a lot of data, but turning it into decisions, and decisions into actual work, is hard. **RecoMind** connects to a company’s own database, lets its people ask questions in plain language, generates AI analysis reports and improvement plans, and turns approved plans into tasks that teams can follow up on.
 
@@ -38,7 +38,7 @@ flowchart TD
 
 The system has four roles (**Admin, Manager, Team Leader, Employee**), and every company’s data is isolated from the others.
 
-## 🔄 How It Works
+## How It Works
 
 1. **Company setup:** the admin creates an account, registers the company and subscribes to a plan.
 2. **Invitations:** admins, managers and team leaders invite people by email with a specific role. An invitation is checked at login for non-admin users, and expires after 7 days if it isn’t accepted (scheduled with Hangfire).
@@ -49,7 +49,7 @@ The system has four roles (**Admin, Manager, Team Leader, Employee**), and every
 7. **Execution:** approved plans become tasks assigned to users, each with a priority and a status (*To Do, In Progress, Completed, Blocked, Overdue*).
 8. **Collaboration:** team members comment on plans in real time and get notified in the app and on mobile.
 
-## 🧩 Services
+## Services
 
 13 services, each owning its own database. Click a name for its full documentation.
 
@@ -69,19 +69,62 @@ The system has four roles (**Admin, Manager, Team Leader, Employee**), and every
 | [Comment](Microservices/CommentService/README.md) | Real-time comments on plans |
 | [Notification](Microservices/NotificationService/README.md) | SignalR and push notifications |
 
-## 🏗️ Architecture
+## Architecture
 
-Clients talk to the services over REST. Services talk to each other over **gRPC** (sync) and **RabbitMQ / MassTransit** (async).
+Solid arrows are REST, HTTP, events and data. Dotted arrows are **gRPC** calls.
 
 ```mermaid
-flowchart LR
-    Client([Web / Mobile]) -->|REST| Services[13 Microservices]
-    Services <-->|gRPC| Services
-    Services --> DB[(Database per service)]
+flowchart TB
+    Web[🖥️ Web App]
+    Mobile[📱 Mobile App]
+
+    subgraph Backend[RecoMind Backend · 13 Microservices]
+        direction TB
+        subgraph Identity[Identity and Organization]
+            Auth[Authentication]
+            Company
+            Subscription
+            Invitation
+            Team
+        end
+        subgraph Intelligence[Data and AI]
+            DbSetting[DatabaseSetting]
+            Mapping
+            Chatbot
+            Report
+        end
+        subgraph Work[Planning and Collaboration]
+            Plan
+            Task
+            Comment
+            Notification
+        end
+    end
+
+    Web -->|REST| Backend
+    Mobile -->|REST| Backend
+
+    Auth -.-> Company & Invitation & Team
+    Invitation -.-> Auth
+    Team -.-> Auth
+    Company -.-> Subscription
+    Plan -.-> Team & Task
+    Task -.-> Team & Plan
+    Comment -.-> Team & Plan & Task
+    Report -.-> Team
+    Chatbot -.-> Team
+
     Plan & Task & Comment & Report -->|events| MQ{{RabbitMQ}}
     MQ --> Notification
-    Notification -->|SignalR / FCM| Client
-    Chatbot & Report -->|HTTP| AI[External AI service]
+    Notification -->|SignalR| Web
+    Notification -->|FCM push| Mobile
+    Chatbot & Report -->|HTTP| AI[🤖 External AI Service]
+    AI -->|queries| ClientDB[(Company Database)]
+
+    Identity --> SQL[(SQL Server · one DB per service)]
+    Work --> SQL
+    DbSetting & Chatbot & Report --> SQL
+    Mapping --> PG[(PostgreSQL)]
 ```
 
 ### 🔗 gRPC Communication
@@ -118,12 +161,12 @@ flowchart LR
     Chatbot --> Team
 ```
 
-## 🗄️ Data
+## Data
 
 Database-per-service: no shared tables. SQL Server everywhere except Mapping, which uses PostgreSQL.
 📖 [Full database design](Microservices/RecoMind_Database_Design.md)
 
-## 🔐 Authentication & Authorization
+## Authentication & Authorization
 
 - **ASP.NET Core Identity** manages users and password hashing in the Authentication service
 - **JWT access tokens** with **refresh tokens**, validated by the services as bearer tokens
@@ -131,7 +174,7 @@ Database-per-service: no shared tables. SQL Server everywhere except Mapping, wh
 - **Multi-tenancy** through the `CompanyId` token claim
 - Client database passwords are encrypted at rest with **AES-256**
 
-## 🧪 Testing
+## Testing
 
 Every service has its own test project, with **250+ test cases** across the system.
 
@@ -144,7 +187,7 @@ Every service has its own test project, with **250+ test cases** across the syst
 dotnet test Microservices/<ServiceFolder>/<SolutionFile>.sln
 ```
 
-## 🚀 Getting Started
+## Getting Started
 
 **Requirements:** .NET 8 SDK, SQL Server, PostgreSQL, RabbitMQ, and Firebase credentials for push notifications.
 
