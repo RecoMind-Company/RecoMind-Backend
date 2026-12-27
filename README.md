@@ -1,304 +1,200 @@
-# RecoMind — Backend Architecture
+<div align="center">
 
-> ASP.NET Core Microservices · C# .NET 8 · SQL Server · PostgreSQL · gRPC · RabbitMQ
+# RecoMind · Backend
+
+**AI-powered decision support platform that analyzes company data, generates improvement plans and turns approved plans into role-based tasks.**
+
+![.NET 8](https://img.shields.io/badge/.NET_8-512BD4?style=flat-square&logo=dotnet&logoColor=white)
+![SQL Server](https://img.shields.io/badge/SQL_Server-CC2927?style=flat-square)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-FF6600?style=flat-square&logo=rabbitmq&logoColor=white)
+![gRPC](https://img.shields.io/badge/gRPC-244C5A?style=flat-square)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+
+🎓 Graduation Project · Mansoura University · Grade: **Excellent**
+
+</div>
 
 ---
 
-## 1. Backend Overview
+![xUnit](https://img.shields.io/badge/Tests-xUnit_%2B_Moq-5C2D91?style=flat-square)
 
-RecoMind is an AI-powered business intelligence platform that allows companies to query their own databases using natural language. The backend is built as a distributed microservices system, where each service owns a specific business domain and communicates with others through gRPC or asynchronous messaging.
+## Overview
 
-The system supports multi-tenant company structures with role-based access, subscription management, team organization, real-time notifications, and an AI chatbot layer that generates SQL queries from user questions.
+Companies collect a lot of data, but turning it into decisions, and decisions into actual work, is hard. **RecoMind** connects to a company’s own database, lets its people ask questions in plain language, generates AI analysis reports and improvement plans, and turns approved plans into tasks that teams can follow up on.
 
----
+This repository is the **backend** that powers both client apps:
 
-## 2. Architecture Overview
-
-```
-                                    ┌─────────────────────┐
-                                    │      Frontend       │
-                                    │    (Mobile/Web)     │
-                                    └────────┬────────────┘
-                                             │ REST
-          ┌────────────────────────┐─────────┼───────────────┐─────────────────────────┐
-          │                        │                         │                         │
-   ┌──────▼──────┐         ┌───────▼──────┐         ┌───────▼──────┐           ┌───────▼──────┐
-   │    Auth     │         │   Company    │         │     Team     │           │    Other     │
-   │   Service   │         │   Service    │         │   Service    │           │   Services   │
-   └──────┬──────┘         └───────┬──────┘         └───────┬──────┘           └───────┬──────┘
-          │ gRPC                   │ gRPC                   │ gRPC                     │ gRPC
-          │              ┌─────────▼──────────┐             │                          │
-          │              │  Subscription Svc  │             │                          │
-          │              └────────────────────┘             │                          │
-          │                                                 │                          │
-   ┌──────▼─────────────────────────────────────────────────▼──────────────────────────▼──────────┐
-   │                              Internal gRPC Communication Layer                               │
-   └────────┬──────────────────┬────────────────┬────────────────┬──────────────────────┬─────────┘
-            │                  │                │                │                      │
-      ┌─────▼─────┐    ┌──────▼─────┐    ┌──────▼──────┐    ┌────▼──────────┐    ┌──────▼────────┐
-      │  Chatbot  │    │   Mapping  │    │  DbSetting  │    │  Notification │    │     Other     │
-      │  Service  │    │  Service   │    │   Service   │    │    Service    │    │    Services   │
-      └───────┬───┘    └────────────┘    └─────────────┘    └────▲──────────┘    └───────────────┘
-              │ HTTP                                             │ RabbitMQ
-      ┌───────▼───────────┐                              ┌───────┴───────────────┐
-      │   AI Copilot Svc  │                              │  Other Services (pub) │
-      │  (External HTTP)  │                              │  Plan, Task, Comment  │
-      └───────────────────┘                              └───────────────────────┘
+```mermaid
+flowchart TD
+    Emp([👤 Employees]) --> Web[🖥️ Web App]
+    Lead([👥 Admins & Team Leaders]) --> Mobile[📱 Mobile App]
+    Web -->|REST| Backend
+    Mobile -->|REST| Backend
+    subgraph Backend[RecoMind Backend]
+        Services[13 Microservices]
+    end
 ```
 
+The system has four roles (**Admin, Manager, Team Leader, Employee**), and every company’s data is isolated from the others.
 
-**Key design principles:**
-- Each service owns its own database — no shared data stores
-- Inter-service calls use gRPC for synchronous queries
-- Notifications are delivered asynchronously via RabbitMQ + MassTransit
-- All public endpoints sit behind JWT-based role authorization
-- The AI chatbot fetches team context, queries the AI Copilot service, and stores results locally
+## How It Works
 
----
+1. **Company setup:** the admin creates an account, registers the company and subscribes to a plan.
+2. **Invitations:** admins, managers and team leaders invite people by email with a specific role. An invitation is checked at login for non-admin users, and expires after 7 days if it isn’t accepted (scheduled with Hangfire).
+3. **Teams:** members are organized into teams that reflect the company’s departments.
+4. **Data connection:** the company’s database credentials are stored with the password encrypted, and database tables are mapped to each department so the AI works on the relevant data.
+5. **Ask and analyze:** users ask questions in natural language, and the chatbot returns answers along with the generated SQL and keeps the chat history. AI analysis reports can also be generated for teams.
+6. **Planning:** improvement plans are generated and reviewed through validation reports (*Under Review, Draft, Rejected, Accepted*) before being approved.
+7. **Execution:** approved plans become tasks assigned to users, each with a priority and a status (*To Do, In Progress, Completed, Blocked, Overdue*).
+8. **Collaboration:** team members comment on plans in real time and get notified in the app and on mobile.
 
-## 3. Technology Stack
+## Services
 
-| Category | Technology |
+13 services, each owning its own database. Click a name for its full documentation.
+
+| Service | Responsibility |
 |---|---|
-| Framework | ASP.NET Core 8 (Web API) |
-| Language | C# (.NET 8) |
-| Primary Database | SQL Server (via Entity Framework Core 8) |
-| Secondary Database | PostgreSQL (MappingService only) |
-| ORM | Entity Framework Core 8 |
-| Authentication | JWT Bearer Tokens (Role-Based) |
-| Inter-Service (Sync) | gRPC (Protobuf) |
-| Inter-Service (Async) | RabbitMQ via MassTransit 8 |
-| Real-Time (Web) | ASP.NET Core SignalR |
-| Push Notifications | Firebase Admin SDK (FCM) |
-| Object Mapping | AutoMapper 12/13 |
-| API Documentation | Swagger / OpenAPI (Swashbuckle) |
-| Unit Testing | xUnit, Moq, FluentAssertions |
-| Containerization | Docker |
-| Encryption | AES-256 (System.Security.Cryptography) |
+| [Authentication](Microservices/AuthenticationService/README.md) | Users, roles and JWT issuance |
+| [Company](Microservices/CompanyService/README.md) | Company profiles |
+| [Subscription](Microservices/SubscriptionService/README.md) | Plans and billing cycles |
+| [Invitation](Microservices/InvitationService/README.md) | Employee invitations |
+| [Team](Microservices/TeamService/README.md) | Teams and membership |
+| [DatabaseSetting](Microservices/DatabaseSettingService/README.md) | Encrypted client database credentials |
+| [Mapping](Microservices/MappingService/README.md) | Maps database tables to departments (PostgreSQL) |
+| [Chatbot](Microservices/chatbotservice/README.md) | Natural language questions and chat history |
+| [Report](Microservices/ReportService/README.md) | AI analysis reports |
+| [Plan](Microservices/PlaneService/README.md) | Operational plans |
+| [Task](Microservices/TaskService/README.md) | Tasks and assignments |
+| [Comment](Microservices/CommentService/README.md) | Real-time comments on plans |
+| [Notification](Microservices/NotificationService/README.md) | SignalR and push notifications |
 
----
+## Architecture
 
-## 4. Microservices Overview
+Solid arrows are REST, HTTP, events and data. Dotted arrows are **gRPC** calls.
 
-| Service | Responsibility | DB | gRPC Role |
-|---|---|---|---|
-| **AuthenticationService** | User registration, login, JWT issuance, role management | SQL Server | Server (exposes user/job-title queries) |
-| **CompanyService** | Company CRUD, subscription assignment | SQL Server | Server + Client (calls SubscriptionService) |
-| **SubscriptionService** | Subscription plans and billing cycle management | SQL Server | Server (validates subscriptions for CompanyService) |
-| **TeamService** | Team CRUD, employee membership | SQL Server | Server + Client (calls AuthService) |
-| **DatabaseSettingService** | Stores AES-256 encrypted DB credentials per company | SQL Server | Server (exposes safe metadata) |
-| **MappingService** | Maps database tables to company departments | PostgreSQL | None (REST only) |
-| **InvitationService** | Manages employee invitations to companies | SQL Server | — |
-| **PlaneService** | Operational plans and planning structures | SQL Server | Server + Client (calls TeamService) |
-| **TaskService** | Tasks linked to plans and employees | SQL Server | — |
-| **CommentService** | Comments on plans/tasks | SQL Server | Client (calls PlaneService) |
-| **NotificationService** | Real-time + push notifications, history | SQL Server | None (RabbitMQ consumer) |
-| **ReportService** | Business report generation | SQL Server | — |
-| **chatbotservice** | AI chatbot: NL → SQL, chat history | SQL Server | Client (calls TeamService) |
+```mermaid
+flowchart TB
+    Web[🖥️ Web App]
+    Mobile[📱 Mobile App]
 
-> Each service has its own README with full endpoint details, DTOs, and database schema.
+    subgraph Backend[RecoMind Backend · 13 Microservices]
+        direction TB
+        subgraph Identity[Identity and Organization]
+            Auth[Authentication]
+            Company
+            Subscription
+            Invitation
+            Team
+        end
+        subgraph Intelligence[Data and AI]
+            DbSetting[DatabaseSetting]
+            Mapping
+            Chatbot
+            Report
+        end
+        subgraph Work[Planning and Collaboration]
+            Plan
+            Task
+            Comment
+            Notification
+        end
+    end
 
----
+    Web -->|REST| Backend
+    Mobile -->|REST| Backend
 
-## 5. Service Communication
+    Auth -.-> Company & Invitation & Team
+    Invitation -.-> Auth
+    Team -.-> Auth
+    Company -.-> Subscription
+    Plan -.-> Team & Task
+    Task -.-> Team & Plan
+    Comment -.-> Team & Plan & Task
+    Report -.-> Team
+    Chatbot -.-> Team
 
-### Synchronous — gRPC
+    Plan & Task & Comment & Report -->|events| MQ{{RabbitMQ}}
+    MQ --> Notification
+    Notification -->|SignalR| Web
+    Notification -->|FCM push| Mobile
+    Chatbot & Report -->|HTTP| AI[🤖 External AI Service]
+    AI -->|queries| ClientDB[(Company Database)]
 
-Internal service-to-service queries use gRPC over HTTP/2. Each service that exposes gRPC runs it on a dedicated port (separate from the REST port) configured via a `GRPC_PORT` environment variable.
-
-**Key gRPC channels:**
-
-| Caller | Callee | Purpose |
-|---|---|---|
-| CompanyService | SubscriptionService | Validate subscription ID before creating/updating a company |
-| TeamService | AuthService | Fetch job titles for team members |
-| PlaneService | TeamService | Verify team context before plan operations |
-| chatbotservice | TeamService | Fetch company ID and team name for AI context |
-| CommentService | PlaneService | Verify plan existence and ownership |
-| AuthService, TeamService, PlaneService | CompanyService | Fetch company records / validate relations |
-
-### Asynchronous — RabbitMQ
-
-**NotificationService** is the sole consumer. Other services (Plan, Task, Comment, etc.) publish `NotificationEventDto` messages to the `notification-queue`. MassTransit handles retry, deserialization, and DI-friendly consumer registration.
-
+    Identity --> SQL[(SQL Server · one DB per service)]
+    Work --> SQL
+    DbSetting & Chatbot & Report --> SQL
+    Mapping --> PG[(PostgreSQL)]
 ```
-Publisher (any service)  →  RabbitMQ (notification-queue)  →  NotificationConsumer
-                                                                   ↓
-                                                           Save to DB + SignalR + FCM
+
+### 🔗 gRPC Communication
+
+Each arrow points from the **caller** to the service it calls.
+
+```mermaid
+flowchart LR
+    Auth[Authentication]
+    Company
+    Subscription
+    Invitation
+    Team
+    Plan
+    Task
+    Comment
+    Report
+    Chatbot
+
+    Auth --> Company
+    Auth --> Invitation
+    Auth --> Team
+    Invitation --> Auth
+    Team --> Auth
+    Company --> Subscription
+    Plan --> Team
+    Plan --> Task
+    Task --> Team
+    Task --> Plan
+    Comment --> Team
+    Comment --> Plan
+    Comment --> Task
+    Report --> Team
+    Chatbot --> Team
 ```
 
-### Real-Time — SignalR
+## Data
 
-NotificationService maintains a SignalR hub at `/hubs/notifications`. Each user joins a group named by their `userId`. JWT is passed via query string for WebSocket compatibility.
+Database-per-service: no shared tables. SQL Server everywhere except Mapping, which uses PostgreSQL.
+📖 [Full database design](Microservices/RecoMind_Database_Design.md)
 
----
+## Authentication & Authorization
 
-## 6. Authentication & Security
+- **ASP.NET Core Identity** manages users and password hashing in the Authentication service
+- **JWT access tokens** with **refresh tokens**, validated by the services as bearer tokens
+- **Role-based authorization** using policies over `admin`, `manager`, `teamleader` and `employee`
+- **Multi-tenancy** through the `CompanyId` token claim
+- Client database passwords are encrypted at rest with **AES-256**
 
-- **Mechanism:** JWT Bearer Tokens issued by `AuthenticationService`
-- **Claims used across services:** `sub` (UserId), `CompanyId`, `role`
-- **Roles:** `admin`, `manager`, `teamleader`, `employee`
-- **Multi-tenancy:** All data operations are scoped by `CompanyId` extracted from the verified JWT — never from the request body
-- **Password encryption:** DB credentials in `DatabaseSettingService` are encrypted at rest with AES-256 (CBC mode)
-- **Clock skew:** Zero tolerance enforced across services
-- **HTTPS:** Required on all services
+## Testing
 
-### Common Authorization Policies
+Every service has its own test project, with **250+ test cases** across the system.
 
-| Policy | Roles |
-|---|---|
-| `AllEmployees` | admin, manager, teamleader, employee |
-| `Management` | admin, manager |
-| `Leadership` / `TeamLeadership` | admin, manager, teamleader |
-| `Admin` | admin |
-
----
-
-## 7. Database Strategy
-
-- **Isolation:** Each service maintains its own database and runs its own EF Core migrations independently
-- **No shared schemas** — cross-service data is fetched via gRPC, not DB joins
-- **SQL Server** is the default for all services except `MappingService`, which uses **PostgreSQL** (for `jsonb` and array column support)
-- **Repository + Unit of Work** pattern is used consistently across services for transactional consistency
-- **Result pattern** (`Result<T>`) replaces exception-driven flow for expected business errors (not found, duplicates, validation failures) in services that follow Clean Architecture strictly
-
-### Notable Design Decisions
-
-| Service | Decision |
-|---|---|
-| DatabaseSettingService | One-to-one company→credentials, enforced at service layer; a DB-level unique index on `CompanyId` is a known improvement |
-| MappingService | Department assignments stored as a PostgreSQL `text[]` array on the table record rather than a join table |
-| NotificationService | FCM failures are caught and logged — DB save + SignalR delivery define overall success |
-
----
-
-## 8. Running the Project
-
-### Prerequisites
-
-- .NET 8 SDK
-- Docker & Docker Compose
-- SQL Server instance (or use the Docker Compose setup)
-- PostgreSQL instance (for MappingService)
-- RabbitMQ instance
-- Firebase project credentials (for push notifications)
-
-### Running a Single Service
+- **xUnit** as the test framework
+- **Moq** for mocking dependencies
+- **FluentAssertions** for readable assertions (most services)
+- **Microsoft.AspNetCore.Mvc.Testing** set up in the Task service for in-memory API testing
 
 ```bash
-cd Microservices/<ServiceName>/webApi   # or WebApi / WebAPI depending on the service
+dotnet test Microservices/<ServiceFolder>/<SolutionFile>.sln
+```
+
+## Getting Started
+
+**Requirements:** .NET 8 SDK, SQL Server, PostgreSQL, RabbitMQ, and Firebase credentials for push notifications.
+
+```bash
+git clone https://github.com/ahmedMo77/RecoMind-Backend.git
+cd RecoMind-Backend/Microservices/<ServiceFolder>/<WebProjectFolder>
 dotnet run
 ```
 
-### Running Tests
-
-```bash
-cd Microservices/<ServiceName>/Tests    # or Test
-dotnet test
-```
-
-### Running with Docker
-
-Each service includes a `Dockerfile`. Use Docker Compose (at the repository root) to spin up all services with their dependencies:
-
-```bash
-docker-compose up --build
-```
-
-### Environment Variables
-
-Each service reads its configuration from `appsettings.json` and environment variable overrides. Key variables:
-
-| Variable | Used By | Purpose |
-|---|---|---|
-| `GRPC_PORT` | All gRPC servers | gRPC listener port |
-| `HTTP_PORT` | All services | REST listener port |
-| `ConnectionStrings__DefaultConnection` | All services | Database connection |
-| `GrpcSettings__*ServiceUrl` | gRPC clients | Target service URL |
-| `JwtSettings__*` | All services | JWT validation config |
-| `Encryption__Key` / `Encryption__IV` | DatabaseSettingService | AES-256 key material |
-| `Firebase__*` | NotificationService | FCM credentials |
-| `RabbitMQ__Host` | NotificationService + publishers | Message broker |
-| `AIService__BaseUrl` | chatbotservice | External AI Copilot URL |
-
----
-
-## 9. API Documentation
-
-All services expose Swagger UI at `/swagger` when running in development mode.
-
-**Production base URL:** `https://api.recomind.site`
-
-| Service | Base Path |
-|---|---|
-| CompanyService | `/api/Companies` |
-| SubscriptionService | `/api/Subscription` |
-| TeamService | `/api/team` |
-| DatabaseSettingService | `/api/dbsetting` |
-| MappingService | `/api/mapping` |
-| PlaneService | `/api/Plan` |
-| NotificationService | `/api/notifications` |
-| chatbotservice | `/api/Chatbot` |
-
-> Refer to each service's individual README for full endpoint specifications, request/response shapes, and error codes.
-
----
-
-## 10. Folder Structure
-
-```
-RecoMind-Backend/
-├── Microservices/
-│   ├── AuthenticationService/
-│   ├── CompanyService/
-│   ├── SubscriptionService/
-│   ├── TeamService/
-│   ├── DatabaseSettingService/
-│   ├── MappingService/
-│   ├── InvitationService/
-│   ├── PlaneService/
-│   ├── TaskService/
-│   ├── CommentService/
-│   ├── NotificationService/
-│   ├── ReportService/
-│   └── chatbotservice/
-├── docker-compose.yml
-└── README.md                  ← this file
-```
-
-Each service follows a consistent 3-layer Clean Architecture structure:
-
-```
-<ServiceName>/
-├── <Service>.Core/            # Domain: entities, interfaces, DTOs, business logic
-├── <Service>.Infrastructure/  # Data: EF Core, repositories, gRPC clients, messaging
-├── <Service>.WebApi/          # Presentation: controllers, gRPC server, DI wiring
-├── <Service>.Tests/           # Unit tests
-└── Dockerfile
-```
-
----
-
-## 11. Deployment / Infrastructure Overview
-
-- Every service is containerized via **Docker**
-- Services are isolated by port and communicate over an internal Docker network
-- **gRPC ports** are separate from **HTTP ports** to avoid HTTP/1 vs HTTP/2 conflicts (Kestrel dual-port setup)
-- The `DatabaseSettingService` AI endpoint (`GET /api/dbsetting/company/{id}`) is public by design — it is intended for internal consumption only and should be protected at the network/gateway level in production
-- **RabbitMQ** and database instances are expected as external infrastructure (managed services or dedicated containers)
-
----
-
-## 12. Future Improvements
-
-- Add a **database-level unique constraint** on `CompanyId` in `DatabaseSettingService` to prevent race-condition duplicates
-- **Secure the AI-facing DB credentials endpoint** at the API Gateway level rather than relying on network trust
-- Introduce a **distributed tracing** solution (e.g., OpenTelemetry + Jaeger) for cross-service request correlation
-- Add an **API Gateway** (e.g., YARP or Ocelot) for unified routing, rate limiting, and centralized auth validation
-- Replace `MappingService`'s `text[]` array with a normalized join table for better queryability at scale
-- Implement **health check endpoints** (`/health`) across all services for orchestration readiness probes
-- Add **integration tests** alongside existing unit tests to cover gRPC and messaging flows
-
----
-
-*RecoMind Project — Backend Architecture*
+Set connection strings, JWT settings and service URLs in `appsettings.json` or environment variables. Each service has its own `Dockerfile`, and Swagger is available at `/swagger` in development.
